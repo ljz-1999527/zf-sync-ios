@@ -405,11 +405,16 @@ final class SyncClient {
         while (window.isNotEmpty && now - window.first.at > 1000) {
           window.removeAt(0);
         }
-        final windowBytes = window.fold<int>(0, (sum, s) => sum + s.bytes);
-        final windowMs = window.isEmpty
-            ? 1
-            : (now - window.first.at).clamp(1, 1000);
-        final speed = windowBytes * 1000 / windowMs;
+        // 首块（或两块挤在同一毫秒内）没有可用的时间跨度，算出来的瞬时速度
+        // 会是天文数字（1 MiB / 1 ms = 1000 MB/s）。这种情况回退到整体平均。
+        final span = now - window.first.at;
+        final double speed;
+        if (window.length < 2 || span < 50) {
+          speed = transferred * 1000 / (now <= 0 ? 1 : now);
+        } else {
+          final windowBytes = window.fold<int>(0, (sum, s) => sum + s.bytes);
+          speed = windowBytes * 1000 / span;
+        }
 
         onProgress?.call(DownloadProgress(
           transferred: transferred,

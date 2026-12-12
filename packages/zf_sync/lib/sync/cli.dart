@@ -381,15 +381,24 @@ Future<void> _shell(SyncClient client, _Options opts) async {
             break;
           }
           String? dir;
+          var chunkSize = 1024 * 1024;
           for (var i = 2; i < parts.length - 1; i++) {
             if (parts[i] == '-o') dir = parts[i + 1];
+            if (parts[i] == '--chunk-size') {
+              chunkSize = int.tryParse(parts[i + 1]) ?? chunkSize;
+            }
           }
           final path = '${dir ?? './downloads'}/${entry.filename}';
-          final result = await client.download(entry, path, onProgress: (p) {
-            stdout.write('\r进度 ${p.percent.toStringAsFixed(1)}%  '
-                '${_formatSize(p.transferred)}/${_formatSize(p.total)}  '
-                '${p.speedText}');
-          });
+          final result = await client.download(
+            entry,
+            path,
+            chunkSize: chunkSize,
+            onProgress: (p) {
+              stdout.write('\r进度 ${p.percent.toStringAsFixed(1)}%  '
+                  '${_formatSize(p.transferred)}/${_formatSize(p.total)}  '
+                  '${p.speedText}');
+            },
+          );
           stdout.write('\n');
           print('完成：${result.path}（${_formatSize(result.size)}，'
               '${result.speed()}/s）');
