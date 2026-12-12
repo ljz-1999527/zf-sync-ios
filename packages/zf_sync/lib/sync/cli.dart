@@ -25,6 +25,8 @@ Nikon Zf 高速同步工具 v0.1（基础版）
   list [--jpeg]              列出照片（默认全部）
   download <文件|handle> [-o DIR] [--chunk-size N]
                              下载单张照片并校验大小
+  thumb [文件|handle] [--all N]
+                             实测缩略图字节数与像素尺寸（诊断用）
   shell                      进入交互模式（可重连、重复下载）
   help                       显示本帮助
 
@@ -96,6 +98,8 @@ Future<int> runCli(List<String> args) async {
         return 0;
       case 'download':
         return await _downloadCommand(client, sub, opts);
+      case 'thumb':
+        return await _thumbCommand(client, sub);
       case 'shell':
         await _shell(client, opts);
         return 0;
@@ -142,6 +146,67 @@ String _formatSize(int bytes) {
   }
   if (bytes >= 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
   return '$bytes B';
+}
+
+Future<int> _thumbCommand(SyncClient client, List<String> sub) async {
+  var count = 1;
+  String? target;
+  for (var i = 0; i < sub.length; i++) {
+    switch (sub[i]) {
+      case '--all':
+        if (++i >= sub.length) return _fail('--all 缺少张数');
+        count = int.tryParse(sub[i]) ?? count;
+      default:
+        if (target == null) target = sub[i];
+    }
+  }
+
+  await client.connect();
+  final entries = await client.listPhotos();
+  if (entries.isEmpty) {
+    print('相机上没有找到照片。');
+    return 0;
+  }
+
+  final List<PhotoEntry> picked;
+  if (target != null) {
+    final one = _matchEntry(entries, target);
+    if (one == null) {
+      print('未找到 "$target"。当前照片：');
+      _printEntries(entries);
+      return 1;
+    }
+    picked = [one];
+  } else {
+    final n = count < 1 ? 1 : (count > entries.length ? entries.length : count);
+    picked = entries.take(n).toList();
+  }
+
+  print('实测缩略图（${picked.length} 张，按拍摄时间倒序）：');
+  for (final entry in picked) {
+    _printThumbProbe(await client.probeThumb(entry));
+  }
+  return 0;
+}
+
+void _printThumbProbe(ThumbProbe probe) {
+  final entry = probe.entry;
+  print('');
+  print('${entry.filename}   原图 ${_formatSize(entry.size)}   '
+      '格式 0x${entry.format.toRadixString(16)}');
+  _printVariant('GetThumb(0x100A)', probe.small);
+  _printVariant('GetLargeThumb(0x90C4)', probe.large);
+}
+
+void _printVariant(String label, ThumbVariant v) {
+  if (!v.ok) {
+    print('  ${_pad(label, 20)} 失败 ${v.elapsedMs} ms：${v.error}');
+    return;
+  }
+  print('  ${_pad(label, 20)} '
+      '${_pad(_formatSize(v.bytes), 10)} '
+      '${_pad(v.jpeg?.toString() ?? '非 JPEG/未解析', 16)} '
+      '${v.elapsedMs} ms');
 }
 
 Future<int> _downloadCommand(
@@ -221,6 +286,7 @@ Future<void> _shell(SyncClient client, _Options opts) async {
   status               查看连接状态
   list [--jpeg]        列出照片
   download <文件|handle> [-o DIR]   下载单张
+  thumb [文件|handle] [--all N]     实测缩略图尺寸（诊断）
   disconnect           断开
   reconnect            重连（无需重启工具）
   host <IP>            修改相机 IP
@@ -289,6 +355,8 @@ Future<void> _shell(SyncClient client, _Options opts) async {
           stdout.write('\n');
           print('完成：${result.path}（${_formatSize(result.size)}，'
               '${result.speed()}/s）');
+        case 'thumb':
+          await _thumbCommand(client, parts.sublist(1));
         default:
           print('未知命令 ${parts[0]}，输入 help 查看。');
       }

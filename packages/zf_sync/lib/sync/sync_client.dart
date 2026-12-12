@@ -13,6 +13,7 @@ import '../core/ptp/ptp_session.dart';
 import '../core/ptpip/object_format.dart';
 import '../core/ptpip/object_info.dart';
 import '../core/ptpip/transport.dart';
+import '../core/utils/jpeg_probe.dart';
 
 /// 连接状态（F-04）。
 enum ConnectionState {
@@ -97,6 +98,44 @@ final class DownloadResult {
   final int size;
   final Duration elapsed;
   final double averageSpeedBytesPerSec;
+}
+
+/// 单档缩略图的实测结果（诊断用，不进生产路径）。
+final class ThumbVariant {
+  const ThumbVariant({
+    required this.bytes,
+    required this.elapsedMs,
+    this.jpeg,
+    this.error,
+  });
+
+  final int bytes;
+  final int elapsedMs;
+
+  /// JPEG 头解析出的宽高；载荷不是 JPEG 时为 null（NEF 会回压缩条带）。
+  final JpegProbeResult? jpeg;
+
+  /// 该档失败时的原因原文。
+  final String? error;
+
+  bool get ok => error == null;
+}
+
+/// 一张照片两档缩略图的实测结果。
+final class ThumbProbe {
+  const ThumbProbe({
+    required this.entry,
+    required this.small,
+    required this.large,
+  });
+
+  final PhotoEntry entry;
+
+  /// GetThumb(0x100A)。
+  final ThumbVariant small;
+
+  /// Nikon GetLargeThumb(0x90C4)。
+  final ThumbVariant large;
 }
 
 /// 同步工具不可用/操作失败（F-06 / A-06：明确错误提示，不崩溃）。
@@ -282,6 +321,41 @@ final class SyncClient {
       info.objectFormat == ObjectFormatCode.jfif ||
       info.filename.toUpperCase().endsWith('.JPG') ||
       info.filename.toUpperCase().endsWith('.JPEG');
+
+  /// 实测单张照片两档缩略图的字节数、像素尺寸与耗时。
+  ///
+  /// 专为「Zf 的 GetLargeThumb 到底回多大」这类问题准备：只看真实数字，
+  /// 不做任何回退或缓存。largeThumb 走 `force: true` 直发 —— 无线 STA 下
+  /// 相机的 operationsSupported 是假门，按表拦截会误判为不支持。
+  Future<ThumbProbe> probeThumb(PhotoEntry entry) async {
+    final session = _requireSession();
+
+    Future<ThumbVariant> measure(Future<Uint8List> Function() call) async {
+      final sw = Stopwatch()..start();
+      try {
+        final data = await call();
+        sw.stop();
+        return ThumbVariant(
+          bytes: data.length,
+          elapsedMs: sw.elapsedMilliseconds,
+          jpeg: probeJpeg(data),
+        );
+      } on Object catch (e) {
+        sw.stop();
+        return ThumbVariant(
+          bytes: 0,
+          elapsedMs: sw.elapsedMilliseconds,
+          error: e is UnsupportedError ? e.message : friendlyError(e),
+        );
+      }
+    }
+
+    final small = await measure(() => session.getThumb(entry.handle));
+    final large = await measure(
+      () => session.getLargeThumb(entry.handle, force: true),
+    );
+    return ThumbProbe(entry: entry, small: small, large: large);
+  }
 
   /// 分块下载单张照片（F-11~F-15）。
   ///
