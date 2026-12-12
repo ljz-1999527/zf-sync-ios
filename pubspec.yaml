@@ -1,0 +1,21 @@
+name: zf_sync_app
+description: Nikon Zf 同步工具 iOS 端（BLE 辅助 + Wi-Fi PTP/IP）
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # 纯 Dart 协议层（core/ptpip + core/ptp + ble），内嵌以便 CI 自包含
+  zf_sync:
+    path: packages/zf_sync
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

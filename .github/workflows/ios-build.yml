@@ -1,0 +1,44 @@
+name: Build ZF Sync iOS (unsigned IPA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Verify Xcode and Flutter
+        run: |
+          xcodebuild -version
+          flutter doctor -v
+
+      - name: Flutter pub get
+        working-directory: .
+        run: flutter pub get
+
+      - name: Flutter analyze
+        working-directory: .
+        run: flutter analyze
+
+      - name: Build unsigned IPA
+        working-directory: .
+        run: flutter build ipa --release --no-codesign
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: zf-sync-ios-unsigned
+          path: build/ios/ipa/*.ipa
+          if-no-files-found: error

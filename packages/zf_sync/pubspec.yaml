@@ -1,0 +1,12 @@
+name: zf_sync
+description: Nikon Zf 高速同步工具（基础版）：基于 ZPill PTP/IP 协议核心的纯 Dart CLI。
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+# 零第三方依赖：协议层与 mock 相机均为纯 Dart（仅 dart:io / dart:typed_data）。
+dependencies: {}
+
+dev_dependencies: {}
