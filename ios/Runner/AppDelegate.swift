@@ -457,7 +457,7 @@ public final class BlePlugin: NSObject, FlutterPlugin, CBCentralManagerDelegate,
     // 相机重连时序判定靠它分段。
     emit(["type": "preconnected",
           "uuid": peripheral.identifier.uuidString.lowercased()])
-    NativeLog.w("ble", "BLE 已连接(\(peripheral.identifier.uuidString.lowercased())),150ms 礼让后开始发现服务")
+    NSLog("BLE connected: %@", peripheral.identifier.uuidString.lowercased())
     if connectingPeripheral?.identifier == peripheral.identifier {
       connectingPeripheral = nil
     }
@@ -496,7 +496,7 @@ public final class BlePlugin: NSObject, FlutterPlugin, CBCentralManagerDelegate,
     let reason = nsError.map {
       " domain=\($0.domain) code=\($0.code) desc=\($0.localizedDescription)"
     } ?? ""
-    NativeLog.e("ble", "BLE 断连:\(peripheral.identifier.uuidString.lowercased())\(reason)")
+    NSLog("BLE disconnected: %@%@", peripheral.identifier.uuidString.lowercased(), reason)
     if connectingPeripheral?.identifier == peripheral.identifier {
       connectingPeripheral = nil
     }
