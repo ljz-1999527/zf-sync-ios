@@ -1,0 +1,12 @@
+Warning: Building for device with codesigning disabled. You will have to manually codesign before deploying to device.
+Archiving com.zfsync.zfSyncApp...
+Running Xcode build...                                          
+Xcode archive done.                                         68.9s
+Failed to build iOS app
+Swift Compiler Error (Xcode): Cannot find 'NativeLog' in scope
+/Users/runner/work/zf-sync-ios/zf-sync-ios/ios/Runner/AppDelegate.swift:459:4
+
+Swift Compiler Error (Xcode): Cannot find 'NativeLog' in scope
+/Users/runner/work/zf-sync-ios/zf-sync-ios/ios/Runner/AppDelegate.swift:498:4
+
+Encountered error while archiving for device.
