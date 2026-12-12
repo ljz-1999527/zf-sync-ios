@@ -35,12 +35,22 @@ jobs:
         working-directory: .
         run: flutter analyze
 
-      - name: Build unsigned IPA
+      - name: Build iOS app bundle
         id: build
         working-directory: .
         run: |
           set -o pipefail
-          flutter build ipa --release --no-codesign 2>&1 | tee /tmp/zf-build.log
+          flutter build ios --release --no-codesign 2>&1 | tee /tmp/zf-build.log
+
+      - name: Pack unsigned IPA
+        working-directory: .
+        run: |
+          set -e
+          ls -la build/ios/iphoneos
+          mkdir -p build/ios/ipa Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -q -r build/ios/ipa/zf-sync-unsigned.ipa Payload
+          ls -lh build/ios/ipa/
 
       - name: Save failure log to ci-logs branch
         if: failure() && steps.build.outcome == 'failure'
