@@ -5,6 +5,9 @@ on:
   push:
     branches: [main, master]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -33,10 +36,25 @@ jobs:
         run: flutter analyze
 
       - name: Build unsigned IPA
+        id: build
         working-directory: .
-        run: flutter build ipa --release --no-codesign
+        run: |
+          set -o pipefail
+          flutter build ipa --release --no-codesign 2>&1 | tee /tmp/zf-build.log
+
+      - name: Save failure log to ci-logs branch
+        if: failure() && steps.build.outcome == 'failure'
+        run: |
+          mkdir -p ci-logs
+          cp /tmp/zf-build.log ci-logs/last-error.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f ci-logs/last-error.txt
+          git commit -m "ci: save iOS build failure log" || true
+          git push origin HEAD:ci-logs --force || true
 
       - name: Upload IPA
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: zf-sync-ios-unsigned
