@@ -183,10 +183,48 @@ Future<int> _thumbCommand(SyncClient client, List<String> sub) async {
   }
 
   print('实测缩略图（${picked.length} 张，按拍摄时间倒序）：');
+  final probes = <ThumbProbe>[];
   for (final entry in picked) {
-    _printThumbProbe(await client.probeThumb(entry));
+    final probe = await client.probeThumb(entry);
+    probes.add(probe);
+    _printThumbProbe(probe);
   }
+  _printThumbSummary(probes);
   return 0;
+}
+
+/// 多张跑完的分布汇总：尺寸是否一致，一眼可见。
+void _printThumbSummary(List<ThumbProbe> probes) {
+  if (probes.length < 2) return;
+  String keyOf(ThumbVariant v) =>
+      v.ok ? (v.jpeg?.dimensionText ?? '非 JPEG') : '失败';
+
+  String dist(ThumbVariant Function(ThumbProbe) pick) {
+    final counts = <String, int>{};
+    for (final p in probes) {
+      final k = keyOf(pick(p));
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    return counts.entries.map((e) => '${e.key} ×${e.value}').join('，');
+  }
+
+  final okSmall = probes.where((p) => p.small.ok).toList();
+  final okLarge = probes.where((p) => p.large.ok).toList();
+  String sizeRange(List<int> bytes) {
+    if (bytes.isEmpty) return '-';
+    final min = bytes.reduce((a, b) => a < b ? a : b);
+    final max = bytes.reduce((a, b) => a > b ? a : b);
+    return min == max
+        ? _formatSize(min)
+        : '${_formatSize(min)}–${_formatSize(max)}';
+  }
+
+  print('');
+  print('汇总（${probes.length} 张）：');
+  print('  GetThumb(0x100A)     ${dist((p) => p.small)}   '
+      '字节 ${sizeRange(okSmall.map((p) => p.small.bytes).toList())}');
+  print('  GetLargeThumb(0x90C4) ${dist((p) => p.large)}   '
+      '字节 ${sizeRange(okLarge.map((p) => p.large.bytes).toList())}');
 }
 
 void _printThumbProbe(ThumbProbe probe) {
