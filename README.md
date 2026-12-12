@@ -8,7 +8,9 @@
 - `lib/method_channel_ble_host.dart`：`BleHost` 的 Flutter 实现，通道 `zf_sync/ble` 与 `zf_sync/ble/events`。
 - `ios/Runner/AppDelegate.swift`：从 ZPill（MIT）适配的 CoreBluetooth 原生桥（`BlePlugin` 类内联在此，避免手动改 Xcode 工程文件）。
 - `ios/Runner/Info.plist`：蓝牙/本地网络/Bonjour 权限说明。
-- `pubspec.yaml`：通过 path 依赖复用 `../zf_sync` 的纯 Dart 协议层。
+- `pubspec.yaml`：通过 path 依赖复用 `packages/zf_sync` 内嵌的纯 Dart 协议层。
+
+构建链路与排障记录见 [`docs/ios-build-fixlog-2026-12-12.md`](docs/ios-build-fixlog-2026-12-12.md)。
 
 ## 运行
 
